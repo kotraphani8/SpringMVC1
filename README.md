@@ -14,10 +14,29 @@ For a full walkthrough of the code, its architecture and its purpose, see the [C
 ## Running
 
 ```bash
-mvn spring-boot:run
+# Bash
+ORDER_API_KEYS=my-secret-key mvn spring-boot:run
+
+# PowerShell
+$env:ORDER_API_KEYS = "my-secret-key"; mvn spring-boot:run
 ```
 
 The API is served at `http://localhost:8080`. The database is reset every time the app starts.
+
+## Authentication
+
+Anyone can read orders. Creating, updating and deleting them needs an API key in the `X-API-Key` header:
+
+```bash
+curl -X POST http://localhost:8080/api/orders \
+  -H "X-API-Key: my-secret-key" -H "Content-Type: application/json" \
+  -d '{"customerName":"Alice","product":"Book","quantity":2,"price":12.50}'
+```
+
+- Allowed keys come from the `ORDER_API_KEYS` environment variable, separated by commas (e.g. `key-for-app-a,key-for-app-b`). Give each client its own key so you can revoke one without affecting the others.
+- If no keys are set, every write request is rejected.
+- A missing or wrong key returns `401 Unauthorized`.
+- Never commit real keys to the repository.
 
 To browse the database, open the H2 console at `http://localhost:8080/h2-console` and connect with:
 
@@ -109,6 +128,7 @@ Errors use the standard problem-details format (`application/problem+json`).
 | Status | When                                                       |
 |--------|------------------------------------------------------------|
 | 400    | Validation failed, malformed JSON, or a non-numeric id     |
+| 401    | A write request has a missing or wrong `X-API-Key`         |
 | 404    | No order exists with that id                               |
 
 Validation errors list each failing field:
@@ -134,5 +154,6 @@ src/main/java/com/springmvc1
 ├── exception/    Error handling
 ├── model/        JPA entity
 ├── repository/   Spring Data repository
+├── security/     API key authentication
 └── service/      Business logic
 ```
