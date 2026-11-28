@@ -1,27 +1,74 @@
 # SpringMVC1 – Order API
 
-A small Spring Boot REST API for creating, reading, updating and deleting orders. Data lives in an in-memory H2 database.
+A small Spring Boot REST API for creating, reading, updating and deleting orders. Data is stored in PostgreSQL, with the schema managed by Flyway migrations.
 
 For a full walkthrough of the code, its architecture and its purpose, see the [Code Guide](https://claude.ai/artifact/EKkzqBd9uEHjPz61Rhe5o5).
 
 ## Tech stack
 
 - Java 17+
-- Spring Boot 3.3 (Web, Data JPA, Validation)
-- H2 in-memory database
-- JUnit 5, Mockito and MockMvc for tests
+- Spring Boot 3.3 (Web, Data JPA, Validation, Security)
+- PostgreSQL 16, with Flyway for schema migrations
+- springdoc-openapi for Swagger UI
+- JUnit 5, Mockito and MockMvc for tests (against H2 in PostgreSQL mode)
 
 ## Running
 
-```bash
-# Bash
-ORDER_API_KEYS=my-secret-key mvn spring-boot:run
+### With PostgreSQL (default)
 
-# PowerShell
-$env:ORDER_API_KEYS = "my-secret-key"; mvn spring-boot:run
+1. Start a local PostgreSQL. With Docker installed:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   This starts PostgreSQL 16 on port 5432 with database, user and password all set to `orders`. Data is kept in a Docker volume between restarts.
+
+2. Start the app:
+
+   ```bash
+   # Bash
+   ORDER_API_KEYS=my-secret-key mvn spring-boot:run
+
+   # PowerShell
+   $env:ORDER_API_KEYS = "my-secret-key"; mvn spring-boot:run
+   ```
+
+On startup Flyway applies any new migrations, then Hibernate checks that the entities match the schema. The app refuses to start if they don't.
+
+To use a different database, set these environment variables:
+
+| Variable      | Default                                     |
+|---------------|---------------------------------------------|
+| `DB_URL`      | `jdbc:postgresql://localhost:5432/orders`   |
+| `DB_USERNAME` | `orders`                                    |
+| `DB_PASSWORD` | `orders`                                    |
+
+The defaults are for local development only. Always set real credentials anywhere else.
+
+### Without PostgreSQL (dev profile)
+
+To try the app without installing anything, use the `dev` profile. It runs an in-memory H2 database in PostgreSQL mode, with the same migrations. Data is lost when the app stops.
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-The API is served at `http://localhost:8080`. The database is reset every time the app starts.
+The H2 console is then at `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:orders`, user `sa`, empty password).
+
+The API is served at `http://localhost:8080`.
+
+## Database migrations
+
+The schema lives in `src/main/resources/db/migration` as numbered SQL files (`V1__create_orders.sql`, ...). Flyway runs each one once, in order, and records it in the `flyway_schema_history` table.
+
+To change the schema, add a new file with the next version number, e.g. `V2__add_order_status.sql`. Never edit a migration that has already run: Flyway checks each file's checksum and stops the app if one has changed.
+
+## API docs (Swagger UI)
+
+With the app running, open **http://localhost:8080/swagger-ui.html** to browse every endpoint and try requests from the browser. To try a create, update or delete, click **Authorize** and enter one of your API keys.
+
+The raw OpenAPI spec is at `http://localhost:8080/v3/api-docs` (JSON) and `/v3/api-docs.yaml`. You can import it into Postman or use it to generate client code.
 
 ## Authentication
 
@@ -38,19 +85,13 @@ curl -X POST http://localhost:8080/api/orders \
 - A missing or wrong key returns `401 Unauthorized`.
 - Never commit real keys to the repository.
 
-To browse the database, open the H2 console at `http://localhost:8080/h2-console` and connect with:
-
-| Setting  | Value                    |
-|----------|--------------------------|
-| JDBC URL | `jdbc:h2:mem:orders`     |
-| User     | `sa`                     |
-| Password | *(leave empty)*          |
-
 ## Tests
 
 ```bash
 mvn test
 ```
+
+Tests need no database server: they use H2 in PostgreSQL mode, with the real Flyway migrations applied.
 
 ## Endpoints
 
@@ -149,6 +190,7 @@ Validation errors list each failing field:
 
 ```
 src/main/java/com/springmvc1
+├── config/       OpenAPI (Swagger) setup
 ├── controller/   REST endpoints
 ├── dto/          Request and response records
 ├── exception/    Error handling
