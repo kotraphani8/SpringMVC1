@@ -2,6 +2,8 @@
 
 A small Spring Boot REST API for creating, reading, updating and deleting orders. Data lives in an in-memory H2 database.
 
+For a full walkthrough of the code, its architecture and its purpose, see the [Code Guide](https://claude.ai/artifact/EKkzqBd9uEHjPz61Rhe5o5).
+
 ## Tech stack
 
 - Java 17+
